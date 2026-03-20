@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PIXEL ARCADE — ミニゲーム図鑑</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark:     #07070f;
+      --bg-mid:      #10102a;
+      --bg-card:     #16162e;
+      --pixel-cyan:  #00f5ff;
+      --pixel-pink:  #ff2d78;
+      --pixel-yellow:#ffe600;
+      --pixel-green: #00e676;
+      --pixel-purple:#c653ff;
+      --pixel-orange:#ff8c00;
+      --pixel-white: #f0f0f0;
+      --pixel-grey:  #7a7c9a;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background-color: var(--bg-dark);
+      background-image:
+        linear-gradient(rgba(0,245,255,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,245,255,.025) 1px, transparent 1px);
+      background-size: 32px 32px;
+      font-family: 'Press Start 2P', monospace;
+      color: var(--pixel-white);
+      overflow-x: hidden;
+      cursor: crosshair;
+      min-height: 100vh;
+    }
+    body::before {
+      content: '';
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg, transparent, transparent 2px,
+        rgba(0,0,0,.15) 2px, rgba(0,0,0,.15) 4px
+      );
+      z-index: 9999;
+    }
+
+    /* HUD */
+    .hud {
+      position: fixed;
+      top: 12px; right: 16px;
+      font-size: 8px;
+      color: var(--pixel-yellow);
+      text-shadow: 0 0 8px #ffe60099;
+      z-index: 500;
+      pointer-events: none;
+      background: rgba(0,0,0,.55);
+      padding: 4px 10px;
+      border: 1px solid rgba(255,230,0,.3);
+    }
+
+    /* HEADER */
+    header {
+      text-align: center;
+      padding: 56px 20px 36px;
+      position: relative;
+      overflow: hidden;
+    }
+    header::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -50%; right: -50%; bottom: 0;
+      background: radial-gradient(ellipse 70% 60% at 50% 0%, rgba(0,245,255,.07), transparent 70%);
+      pointer-events: none;
+    }
+    header::after {
+      content: '';
+      display: block;
+      height: 4px;
+      margin-top: 30px;
+      background: repeating-linear-gradient(
+        90deg,
+        var(--pixel-cyan) 0 8px, transparent 8px 16px,
+        var(--pixel-pink) 16px 24px, transparent 24px 32px,
+        var(--pixel-yellow) 32px 40px, transparent 40px 48px
+      );
+    }
+    .title-badge {
+      display: inline-block;
+      background: rgba(16,16,42,.9);
+      border: 3px solid var(--pixel-cyan);
+      box-shadow: 0 0 20px rgba(0,245,255,.25), inset 0 0 30px rgba(0,245,255,.04);
+      padding: 20px 44px;
+      position: relative;
+    }
+    .title-badge::before { content:'★'; color:var(--pixel-yellow); font-size:9px; position:absolute; top:50%; transform:translateY(-50%); left:14px; }
+    .title-badge::after  { content:'★'; color:var(--pixel-yellow); font-size:9px; position:absolute; top:50%; transform:translateY(-50%); right:14px; }
+    .main-title {
+      font-size: clamp(16px, 3.2vw, 30px);
+      color: var(--pixel-cyan);
+      text-shadow: 0 0 10px #00f5ffaa, 3px 3px 0 #003344;
+      letter-spacing: 4px;
+      animation: flicker 6s infinite;
+    }
+    .sub-title {
+      font-size: clamp(6px, 1.1vw, 9px);
+      color: var(--pixel-yellow);
+      margin-top: 12px;
+      letter-spacing: 2px;
+      text-shadow: 0 0 6px #ffe60066;
+    }
+    .blink { animation: blink 1s step-end infinite; color: var(--pixel-pink); }
+
+    /* TICKER */
+    .ticker-wrap {
+      background: var(--pixel-pink);
+      border-top: 3px solid #fff;
+      border-bottom: 3px solid #fff;
+      padding: 9px 0;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .ticker {
+      display: inline-block;
+      animation: marquee 26s linear infinite;
+      font-size: 9px;
+      color: #000;
+      letter-spacing: 1px;
+    }
+    .ticker span { margin: 0 28px; }
+
+    /* STATS BAR */
+    .stats-bar {
+      display: flex;
+      justify-content: center;
+      border-bottom: 2px solid rgba(0,245,255,.1);
+    }
+    .stat-item {
+      flex: 1; max-width: 220px;
+      text-align: center;
+      padding: 18px 10px;
+      border-right: 2px solid rgba(0,245,255,.08);
+      font-size: 7px;
+    }
+    .stat-item:last-child { border-right: none; }
+    .stat-val { display: block; font-size: clamp(14px, 2.5vw, 20px); margin-bottom: 6px; }
+    .stat-val.c { color: var(--pixel-cyan);   text-shadow: 0 0 8px #00f5ffaa; }
+    .stat-val.y { color: var(--pixel-yellow); text-shadow: 0 0 8px #ffe60088; }
+    .stat-val.p { color: var(--pixel-pink);   text-shadow: 0 0 8px #ff2d7888; }
+    .stat-label { color: var(--pixel-grey); }
+
+    /* SECTION LABEL */
+    .section-label {
+      text-align: center;
+      font-size: 8px;
+      color: var(--pixel-yellow);
+      letter-spacing: 3px;
+      padding: 32px 20px 4px;
+    }
+    .section-label::before { content: '// '; }
+    .section-label::after  { content: ' //'; }
+
+    /* GRID */
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 28px;
+      padding: 28px 40px 70px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    /* CARD */
+    .game-card {
+      background: var(--bg-card);
+      border: 3px solid var(--pixel-grey);
+      position: relative;
+      transition: transform .12s, border-color .15s, box-shadow .15s;
+      overflow: hidden;
+    }
+    .game-card:hover {
+      transform: translate(-3px, -5px);
+      border-color: var(--card-accent);
+      box-shadow: 5px 7px 0 #000, 0 0 22px color-mix(in srgb, var(--card-accent) 35%, transparent);
+    }
+    .game-card[data-color="yellow"] { --card-accent: var(--pixel-yellow); }
+    .game-card[data-color="pink"]   { --card-accent: var(--pixel-pink);   }
+    .game-card[data-color="cyan"]   { --card-accent: var(--pixel-cyan);   }
+    .game-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0;
+      width: 14px; height: 14px;
+      border-right: 3px solid var(--pixel-grey);
+      border-bottom: 3px solid var(--pixel-grey);
+      z-index: 3;
+      transition: border-color .15s;
+    }
+    .game-card:hover::before { border-color: var(--card-accent); }
+
+    /* BANNER */
+    .card-banner {
+      width: 100%;
+      height: 160px;
+      position: relative;
+      overflow: hidden;
+    }
+    .card-banner canvas {
+      width: 100%; height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+    }
+    .card-genre {
+      position: absolute; top: 10px; right: 10px;
+      font-size: 6px;
+      padding: 4px 9px;
+      background: rgba(0,0,0,.8);
+      border: 1px solid var(--card-accent);
+      color: var(--card-accent);
+      z-index: 3;
+    }
+    .card-stars {
+      position: absolute; bottom: 8px; left: 10px;
+      font-size: 8px;
+      color: var(--pixel-yellow);
+      text-shadow: 0 0 5px #ffe60077;
+      z-index: 3;
+    }
+    .new-badge {
+      position: absolute; top: -1px; left: -1px;
+      font-size: 7px;
+      background: var(--pixel-pink); color: #fff;
+      padding: 3px 9px;
+      z-index: 4;
+      box-shadow: 2px 2px 0 #000;
+    }
+
+    /* CARD BODY */
+    .card-body { padding: 16px 16px 20px; }
+    .card-title {
+      font-size: clamp(10px, 1.6vw, 13px);
+      color: var(--card-accent);
+      text-shadow: 1px 1px 0 #000;
+      margin-bottom: 10px;
+    }
+    .card-desc {
+      font-size: 7px;
+      line-height: 2;
+      color: var(--pixel-grey);
+      margin-bottom: 14px;
+    }
+    .card-tags {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      margin-bottom: 14px;
+    }
+    .tag {
+      font-size: 6px;
+      padding: 3px 8px;
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.12);
+      color: var(--pixel-grey);
+    }
+
+    /* CONTROLS */
+    .card-controls {
+      margin-bottom: 14px;
+      background: rgba(0,0,0,.3);
+      border: 1px solid rgba(255,255,255,.07);
+      padding: 10px 12px;
+    }
+    .card-controls-title { font-size: 6px; color: var(--pixel-yellow); margin-bottom: 8px; }
+    .ctrl-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .ctrl-item { font-size: 6px; color: var(--pixel-grey); display: flex; align-items: center; gap: 4px; }
+    .ctrl-key {
+      display: inline-block;
+      background: #222; border: 1px solid #555; border-bottom: 2px solid #888;
+      padding: 2px 5px; color: #fff; font-size: 6px;
+      box-shadow: 1px 1px 0 #000;
+      white-space: nowrap;
+    }
+
+    /* PLAY BUTTON */
+    .card-btn {
+      display: block; width: 100%;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      padding: 13px;
+      background: var(--card-accent); color: #000;
+      border: none; cursor: pointer;
+      text-align: center; text-decoration: none;
+      letter-spacing: 1px;
+      box-shadow: 3px 3px 0 rgba(0,0,0,.6);
+      transition: filter .1s, transform .1s, box-shadow .1s;
+    }
+    .card-btn:hover { filter: brightness(1.25); transform: translateY(-2px); box-shadow: 3px 5px 0 rgba(0,0,0,.6); }
+    .card-btn:active { transform: translateY(1px); box-shadow: 1px 1px 0 rgba(0,0,0,.6); }
+
+    /* FOOTER */
+    footer {
+      text-align: center;
+      padding: 28px 20px;
+      border-top: 3px dashed rgba(122,124,154,.25);
+      font-size: 7px; color: var(--pixel-grey);
+    }
+    footer span { color: var(--pixel-pink); }
+    footer a { color: var(--pixel-cyan); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    @keyframes marquee { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+    @keyframes flicker {
+      0%,93%,95%,97%,100%{opacity:1} 94%,96%,98%{opacity:.5}
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+  </style>
+</head>
+<body>
+
+<div class="hud" id="hud">🕹️ PLAY COUNT: 0</div>
+
+<header>
+  <div class="title-badge">
+    <div class="main-title">PIXEL ARCADE<span class="blink">_</span></div>
+    <div class="sub-title">— ミニゲーム図鑑 — 3 GAMES AVAILABLE —</div>
+  </div>
+</header>
+
+<div class="ticker-wrap">
+  <div class="ticker">
+    <span>★ TETRIS ULTRA — 特殊ブロック搭載テトリス</span>
+    <span>▶ STEEL GUARDIAN — タクティカルコックピットシューター</span>
+    <span>★ NEON STRIKE — サイバー宇宙シューティング</span>
+    <span>▶ INSERT COIN TO PLAY</span>
+    <span>★ TETRIS ULTRA — 特殊ブロック搭載テトリス</span>
+    <span>▶ STEEL GUARDIAN — タクティカルコックピットシューター</span>
+    <span>★ NEON STRIKE — サイバー宇宙シューティング</span>
+    <span>▶ INSERT COIN TO PLAY</span>
+  </div>
+</div>
+
+<div class="stats-bar">
+  <div class="stat-item"><span class="stat-val c">3</span><span class="stat-label">GAMES</span></div>
+  <div class="stat-item"><span class="stat-val y">FREE</span><span class="stat-label">TO PLAY</span></div>
+  <div class="stat-item"><span class="stat-val p">8BIT</span><span class="stat-label">STYLE</span></div>
+</div>
+
+<p class="section-label">SELECT YOUR GAME</p>
+
+<div class="games-grid">
+
+  <!-- TETRIS ULTRA -->
+  <div class="game-card" data-color="yellow">
+    <div class="new-badge">NEW!</div>
+    <div class="card-banner">
+      <canvas id="c0" width="320" height="160"></canvas>
+      <div class="card-genre">PUZZLE</div>
+      <div class="card-stars">★★★★★</div>
+    </div>
+    <div class="card-body">
+      <div class="card-title">TETRIS ULTRA</div>
+      <div class="card-desc">特殊ギミック搭載の究極テトリス。爆弾・フリーズ・ワイルドブロックが乱入！フィーバーモードやTスピンボーナスでハイスコアを目指せ。</div>
+      <div class="card-tags">
+        <span class="tag">1 PLAYER</span>
+        <span class="tag">ENDLESS</span>
+        <span class="tag">HI-SCORE</span>
+        <span class="tag">FEVER MODE</span>
+      </div>
+      <div class="card-controls">
+        <div class="card-controls-title">CONTROLS</div>
+        <div class="ctrl-row">
+          <div class="ctrl-item"><span class="ctrl-key">← →</span>移動</div>
+          <div class="ctrl-item"><span class="ctrl-key">↑</span>回転</div>
+          <div class="ctrl-item"><span class="ctrl-key">↓</span>落下</div>
+          <div class="ctrl-item"><span class="ctrl-key">SPACE</span>即落とし</div>
+          <div class="ctrl-item"><span class="ctrl-key">C</span>ホールド</div>
+        </div>
+      </div>
+      <a class="card-btn" href="https://katayama502.github.io/game-Tetris/" target="_blank">▶ PLAY NOW</a>
+    </div>
+  </div>
+
+  <!-- STEEL GUARDIAN -->
+  <div class="game-card" data-color="cyan">
+    <div class="card-banner">
+      <canvas id="c1" width="320" height="160"></canvas>
+      <div class="card-genre">SHOOTER</div>
+      <div class="card-stars">★★★★☆</div>
+    </div>
+    <div class="card-body">
+      <div class="card-title">STEEL GUARDIAN</div>
+      <div class="card-desc">コックピット視点タクティカルシューター。巨大ロボを操縦し、レーザーで敵を撃破してコアを回収せよ。パワーアップで戦術を組み立てろ。</div>
+      <div class="card-tags">
+        <span class="tag">1 PLAYER</span>
+        <span class="tag">COCKPIT VIEW</span>
+        <span class="tag">POWERUP</span>
+        <span class="tag">TACTICS</span>
+      </div>
+      <div class="card-controls">
+        <div class="card-controls-title">CONTROLS</div>
+        <div class="ctrl-row">
+          <div class="ctrl-item"><span class="ctrl-key">WASD</span>移動</div>
+          <div class="ctrl-item"><span class="ctrl-key">MOUSE</span>照準</div>
+          <div class="ctrl-item"><span class="ctrl-key">SPACE</span>レーザー</div>
+          <div class="ctrl-item"><span class="ctrl-key">CLICK</span>ショット</div>
+        </div>
+      </div>
+      <a class="card-btn" href="https://katayama502.github.io/game-robo/" target="_blank">▶ PLAY NOW</a>
+    </div>
+  </div>
+
+  <!-- NEON STRIKE -->
+  <div class="game-card" data-color="pink">
+    <div class="new-badge">NEW!</div>
+    <div class="card-banner">
+      <canvas id="c2" width="320" height="160"></canvas>
+      <div class="card-genre">SHOOTER</div>
+      <div class="card-stars">★★★★★</div>
+    </div>
+    <div class="card-body">
+      <div class="card-title">NEON STRIKE</div>
+      <div class="card-desc">サイバネティック宇宙戦闘プロトコル発動。再帰ウイルスからグリッドを守れ。ボス検知警告に備えてスコアを稼ぎ、艦船を守り抜け。</div>
+      <div class="card-tags">
+        <span class="tag">1 PLAYER</span>
+        <span class="tag">BOSS RUSH</span>
+        <span class="tag">MOBILE OK</span>
+        <span class="tag">SCORE ATK</span>
+      </div>
+      <div class="card-controls">
+        <div class="card-controls-title">CONTROLS</div>
+        <div class="ctrl-row">
+          <div class="ctrl-item"><span class="ctrl-key">WASD</span>移動</div>
+          <div class="ctrl-item"><span class="ctrl-key">SPACE</span>ショット</div>
+          <div class="ctrl-item"><span class="ctrl-key">SWIPE</span>移動(SP)</div>
+          <div class="ctrl-item"><span class="ctrl-key">AUTO</span>自動発射(SP)</div>
+        </div>
+      </div>
+      <a class="card-btn" href="https://katayama502.github.io/game-st/" target="_blank">▶ PLAY NOW</a>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  <p>© 2025 PIXEL ARCADE — ALL RIGHTS RESERVED</p>
+  <p style="margin-top:10px;">
+    GAMES BY <span>katayama502</span> ·
+    <a href="https://katayama502.github.io/game-Tetris/" target="_blank">TETRIS</a> ·
+    <a href="https://katayama502.github.io/game-robo/" target="_blank">STEEL</a> ·
+    <a href="https://katayama502.github.io/game-st/" target="_blank">NEON</a>
+  </p>
+  <p style="margin-top:10px;">MADE WITH <span>♥</span> IN 8-BIT</p>
+</footer>
+
+<script>
+/* ════ CANVAS BANNER ANIMATIONS ════ */
+
+function drawTetris(ctx, t, W, H) {
+  ctx.fillStyle = '#0a0800'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(255,230,0,.08)'; ctx.lineWidth=1;
+  const BW=16;
+  for(let x=0;x<W;x+=BW){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=BW){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  const COLS=10,ROWS=8;
+  const ox=(W-COLS*BW)/2, oy=(H-ROWS*BW)/2+12;
+  ctx.strokeStyle='rgba(255,230,0,.4)'; ctx.lineWidth=2;
+  ctx.strokeRect(ox-1,oy-1,COLS*BW+2,ROWS*BW+2);
+
+  const COLORS=['#ffe600','#ff8c00','#ff2d78','#00e676','#00f5ff','#c653ff'];
+  const field=[
+    [0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,1,1,0,0,0,0,0],
+    [0,0,1,1,1,1,0,0,0,0],
+    [0,1,1,1,1,1,1,0,0,0],
+    [1,1,1,1,1,1,1,1,0,0],
+    [1,1,1,1,1,1,1,1,1,1],
+  ];
+  field.forEach((row,r)=>row.forEach((cell,c)=>{
+    if(!cell)return;
+    ctx.fillStyle=COLORS[(r+c)%COLORS.length];
+    ctx.fillRect(ox+c*BW+1,oy+r*BW+1,BW-2,BW-2);
+    ctx.fillStyle='rgba(255,255,255,.18)';
+    ctx.fillRect(ox+c*BW+1,oy+r*BW+1,BW-2,3);
+  }));
+
+  const fallOff=((t*0.025)%3)*BW;
+  [[4,0],[5,0],[4,1],[5,1]].forEach(([c,r])=>{
+    const py=oy+r*BW+1+fallOff;
+    ctx.fillStyle='#ffe600';
+    ctx.fillRect(ox+c*BW+1,py,BW-2,BW-2);
+    ctx.fillStyle='rgba(255,255,255,.3)';
+    ctx.fillRect(ox+c*BW+1,py,BW-2,3);
+  });
+  [[4,0],[5,0],[4,1],[5,1]].forEach(([c,r])=>{
+    ctx.fillStyle='rgba(255,230,0,.22)';
+    ctx.fillRect(ox+c*BW+1,oy+(r+2)*BW+1,BW-2,BW-2);
+  });
+
+  if(Math.sin(t*0.04)>0.5){
+    ctx.fillStyle='#ff2d78';
+    ctx.fillRect(ox+8*BW+1,oy+4*BW+1,BW-2,BW-2);
+    ctx.fillStyle='#fff'; ctx.font='8px monospace';
+    ctx.fillText('★',ox+8*BW+4,oy+4*BW+12);
+  }
+
+  ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(0,2,92,22);
+  ctx.fillStyle='#ffe600'; ctx.font='7px "Press Start 2P",monospace';
+  ctx.fillText('SCORE',6,12);
+  ctx.fillStyle='#fff'; ctx.font='8px "Press Start 2P",monospace';
+  ctx.fillText(String(Math.min(((t*7)|0)*100,99900)).padStart(5,'0'),6,23);
+
+  if((t|0)%60<12){
+    ctx.fillStyle='rgba(255,230,0,.1)'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#ffe600'; ctx.font='10px "Press Start 2P",monospace';
+    ctx.textAlign='right'; ctx.fillText('FEVER!',W-8,18); ctx.textAlign='left';
+  }
+}
+
+function drawSteel(ctx, t, W, H) {
+  ctx.fillStyle='#000e1a'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(0,245,255,.09)'; ctx.lineWidth=1;
+  for(let x=0;x<W;x+=20){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=20){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  ctx.strokeStyle='rgba(0,245,255,.55)'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(60,H); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(W,0); ctx.lineTo(W-60,H); ctx.stroke();
+  ctx.strokeStyle='rgba(0,245,255,.28)'; ctx.lineWidth=2;
+  ctx.strokeRect(20,10,W-40,H-20);
+
+  const cx=W/2+Math.sin(t*0.025)*40;
+  const cy=H/2+Math.cos(t*0.018)*25;
+  ctx.strokeStyle='#00f5ff'; ctx.lineWidth=1.5;
+  const cs=16;
+  ctx.beginPath(); ctx.moveTo(cx-cs,cy); ctx.lineTo(cx-4,cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx+4,cy); ctx.lineTo(cx+cs,cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx,cy-cs); ctx.lineTo(cx,cy-4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx,cy+4); ctx.lineTo(cx,cy+cs); ctx.stroke();
+  ctx.strokeStyle='rgba(0,245,255,.4)';
+  ctx.beginPath(); ctx.arc(cx,cy,8,0,Math.PI*2); ctx.stroke();
+
+  const enemies=[[70+Math.sin(t*0.03)*20,35+Math.cos(t*0.02)*8,12],[180+Math.cos(t*0.025)*25,28+Math.sin(t*0.015)*10,10],[260+Math.sin(t*0.02+1)*18,50+Math.cos(t*0.03)*12,14]];
+  enemies.forEach(([ex,ey,sz])=>{
+    ctx.fillStyle='#ff2d78';
+    ctx.fillRect(ex-sz/2,ey-sz/2,sz,sz/2);
+    ctx.fillRect(ex-sz/4,ey-sz,sz/2,sz/2);
+    ctx.strokeStyle='rgba(255,45,120,.5)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.arc(ex,ey,sz+4,0,Math.PI*2); ctx.stroke();
+  });
+
+  if((t%50)<18){
+    const p=(t%50)/18;
+    ctx.strokeStyle=`rgba(0,245,255,${0.8-p*0.6})`; ctx.lineWidth=2+(1-p)*2;
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(enemies[0][0],enemies[0][1]); ctx.stroke();
+    ctx.fillStyle=`rgba(0,245,255,${0.5-p*0.4})`;
+    ctx.beginPath(); ctx.arc(enemies[0][0],enemies[0][1],10*(1-p)+4,0,Math.PI*2); ctx.fill();
+  }
+
+  ctx.fillStyle='rgba(0,0,0,.55)'; ctx.fillRect(0,0,W,20);
+  ctx.fillStyle='#00f5ff'; ctx.font='6px "Press Start 2P",monospace';
+  ctx.fillText('TACTICAL HUD v7.0',8,13);
+  ctx.textAlign='right';
+  const integ=100-((t*0.3)|0)%20;
+  ctx.fillStyle=integ>60?'#00e676':'#ff2d78';
+  ctx.fillText('INT:'+integ+'%',W-8,13); ctx.textAlign='left';
+
+  const rx=W-34,ry=H-34;
+  ctx.strokeStyle='rgba(0,245,255,.33)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.arc(rx,ry,22,0,Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(rx-22,ry); ctx.lineTo(rx+22,ry); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(rx,ry-22); ctx.lineTo(rx,ry+22); ctx.stroke();
+  const ang=(t*0.04)%(Math.PI*2);
+  ctx.strokeStyle='rgba(0,245,255,.6)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(rx,ry); ctx.lineTo(rx+Math.cos(ang)*22,ry+Math.sin(ang)*22); ctx.stroke();
+  ctx.fillStyle='#ff2d78'; ctx.fillRect(rx+6,ry-8,3,3); ctx.fillRect(rx-10,ry+5,3,3);
+}
+
+function drawNeon(ctx, t, W, H) {
+  ctx.fillStyle='#050008'; ctx.fillRect(0,0,W,H);
+  for(let i=0;i<50;i++){
+    const sx=((i*137+t*0.5)%W+W)%W;
+    const sy=((i*89+t*(0.3+i*0.01))%H+H)%H;
+    ctx.fillStyle=i%3===0?'#ff2d78':'#ffffff';
+    ctx.globalAlpha=0.2+(i%5)*0.1;
+    ctx.fillRect(sx|0,sy|0,i%4===0?2:1,i%4===0?2:1);
+  }
+  ctx.globalAlpha=1;
+
+  ctx.strokeStyle='rgba(255,45,120,.06)'; ctx.lineWidth=1;
+  for(let x=0;x<W;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=24){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  ctx.fillStyle='#1a0022';
+  ctx.beginPath(); ctx.arc(W/2,H+70,110,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='rgba(198,83,255,.22)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.arc(W/2,H+70,120,0,Math.PI*2); ctx.stroke();
+
+  for(let i=0;i<5;i++){
+    const ex=40+i*54+Math.sin(t*0.025+i)*16;
+    const ey=22+Math.cos(t*0.02+i*0.8)*10;
+    ctx.fillStyle='#c653ff';
+    ctx.fillRect(ex-7,ey-4,14,6); ctx.fillRect(ex-4,ey-8,8,4);
+    ctx.fillStyle='#ff2d78'; ctx.fillRect(ex-1,ey+2,2,4);
+  }
+
+  const px=W/2+Math.sin(t*0.04)*35;
+  const py=H-38;
+  ctx.fillStyle='#ffffff';
+  ctx.fillRect(px-2,py-12,4,18); ctx.fillRect(px-10,py-4,20,6);
+  ctx.fillStyle='#00f5ff'; ctx.fillRect(px-1,py-14,2,4);
+  ctx.fillStyle='#ff8c00'; ctx.fillRect(px-1,py+4+(t%2|0)*2,2,5);
+
+  for(let i=0;i<3;i++){
+    const bx=px+(i-1)*8;
+    const by=((py-(t*3.5+i*50))%(H+20)+(H+20))%(H+20)-10;
+    ctx.fillStyle='#ff2d78'; ctx.fillRect(bx-1,by,2,10);
+    ctx.fillStyle='rgba(255,45,120,.3)'; ctx.fillRect(bx-2,by+10,4,4);
+  }
+
+  if((t|0)%80<20){
+    ctx.fillStyle='rgba(255,45,120,.12)'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#ff2d78'; ctx.font='8px "Press Start 2P",monospace';
+    ctx.textAlign='center'; ctx.fillText('⚠ BOSS DETECTED',W/2,H/2-8); ctx.textAlign='left';
+  }
+
+  ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(0,0,W,20);
+  ctx.fillStyle='#ff2d78'; ctx.font='6px "Press Start 2P",monospace';
+  ctx.fillText('NEON STRIKE',8,13);
+  ctx.textAlign='right'; ctx.fillStyle='#ffffff';
+  ctx.fillText('SCORE:'+String(((t*13)|0)*50).padStart(6,'0'),W-8,13);
+  ctx.textAlign='left';
+}
+
+const SCENES=[drawTetris,drawSteel,drawNeon];
+let tick=0;
+function loop(){
+  tick++;
+  SCENES.forEach((fn,i)=>{
+    const c=document.getElementById('c'+i);
+    if(!c)return;
+    fn(c.getContext('2d'),tick,c.width,c.height);
+  });
+  requestAnimationFrame(loop);
+}
+loop();
+
+let plays=0;
+document.querySelectorAll('.card-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    plays++;
+    document.getElementById('hud').textContent='🕹️ PLAY COUNT: '+plays;
+  });
+});
+</script>
+</body>
+</html>
